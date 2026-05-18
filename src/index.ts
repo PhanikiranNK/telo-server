@@ -56,5 +56,5 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 5000;
 httpServer.listen(Number(PORT), '0.0.0.0', () => {
-    console.log(`🚀 Telo Backend Engine running on http://10.222.118.77:${PORT}`);
+    console.log(`🚀 Telo Backend Engine running on port ${PORT}`);
 });
