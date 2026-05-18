@@ -1,33 +1,34 @@
-// server/src/config/firebase.ts
 import * as admin from 'firebase-admin';
-import * as fs from 'fs';
-import * as path from 'path';
 import * as dotenv from 'dotenv';
 
 dotenv.config();
-
-const configPath = process.env.FIREBASE_CONFIG_PATH
-    ? path.resolve(process.env.FIREBASE_CONFIG_PATH)
-    : path.join(__dirname, 'serviceAccountKey.json');
 
 export let isFirebaseMock = false;
 
 if (!admin.apps.length) {
     try {
-        if (!fs.existsSync(configPath)) {
-            console.warn(`⚠️  Firebase service account key file missing at: ${configPath}`);
-            console.warn('⚠️  TELO backend is starting in DEVELOPMENT MOCK mode (Sockets will authenticate mock-token-001 or decode real client Firebase JWTs).');
+        if (
+            !process.env.FIREBASE_PROJECT_ID ||
+            !process.env.FIREBASE_CLIENT_EMAIL ||
+            !process.env.FIREBASE_PRIVATE_KEY
+        ) {
+            console.warn('⚠️ Firebase environment variables missing.');
+            console.warn('⚠️ Starting in DEVELOPMENT MOCK mode.');
             isFirebaseMock = true;
         } else {
-            const serviceAccount = JSON.parse(fs.readFileSync(configPath, 'utf8'));
             admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount)
+                credential: admin.credential.cert({
+                    projectId: process.env.FIREBASE_PROJECT_ID,
+                    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+                    privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+                }),
             });
+
             console.log('✅ Firebase Admin SDK successfully initialized.');
         }
     } catch (error) {
         console.error('❌ Failed to bootstrap Firebase Admin SDK:', error);
-        console.warn('⚠️  Falling back to DEVELOPMENT MOCK mode.');
+        console.warn('⚠️ Falling back to DEVELOPMENT MOCK mode.');
         isFirebaseMock = true;
     }
 }
@@ -45,12 +46,13 @@ export const adminAuth: any = !isFirebaseMock
                 };
             }
 
-            // Real Firebase JWT decode backup for dev environments without keyfiles
             try {
                 const parts = token.split('.');
+
                 if (parts.length === 3 && parts[1]) {
                     const payloadJson = Buffer.from(parts[1], 'base64').toString('utf8');
                     const decoded = JSON.parse(payloadJson);
+
                     return {
                         uid: decoded.user_id || decoded.sub || 'mock-uid-gen',
                         email: decoded.email || 'user@telo.app',
@@ -59,7 +61,7 @@ export const adminAuth: any = !isFirebaseMock
                     };
                 }
             } catch (e) {
-                console.error('⚠️ Failed to decode real JWT payload in mock mode:', e);
+                console.error('⚠️ Failed to decode JWT payload in mock mode:', e);
             }
 
             throw new Error('Invalid signature / mock verification failed.');
