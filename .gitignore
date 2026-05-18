@@ -1,0 +1,11 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+
+# Local Environment Variables
+.env
+.env*.local
+
+# 🔒 CRITICAL: Never leak the Firebase Admin Credentials JSON
+src/config/serviceAccountKey.json
+serviceAccountKey.json
