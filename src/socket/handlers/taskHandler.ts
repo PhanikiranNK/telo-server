@@ -69,14 +69,18 @@ export function registerTaskHandler(io: Server, socket: AuthenticatedSocket) {
         return callback({ success: false, error: 'User does not belong to a workspace squad.' });
       }
 
-      const updatedTask = await taskService.moveTask(team.id, data.taskId, data.column);
+      const updatedTask = await taskService.moveTask(team.id, data.taskId, data.column, socket.user?.name);
       if (!updatedTask) {
         return callback({ success: false, error: 'Task not found.' });
       }
 
       // Broadcast to other squad members in real-time
       const teamRoom = `team:${team.id}`;
-      socket.to(teamRoom).emit('task:moved', { taskId: data.taskId, column: data.column });
+      socket.to(teamRoom).emit('task:moved', {
+        taskId: data.taskId,
+        column: data.column,
+        completedBy: updatedTask.completedBy,
+      });
 
       callback({ success: true, task: updatedTask });
     } catch (e: any) {

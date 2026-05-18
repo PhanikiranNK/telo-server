@@ -32,8 +32,8 @@ if (!admin.apps.length) {
     }
 }
 
-export const adminAuth: any = !isFirebaseMock 
-    ? admin.auth() 
+export const adminAuth: any = !isFirebaseMock
+    ? admin.auth()
     : {
         verifyIdToken: async (token: string) => {
             if (token.startsWith('mock-token')) {
@@ -61,13 +61,13 @@ export const adminAuth: any = !isFirebaseMock
             } catch (e) {
                 console.error('⚠️ Failed to decode real JWT payload in mock mode:', e);
             }
-            
+
             throw new Error('Invalid signature / mock verification failed.');
         }
     };
 
-export const adminDb: any = !isFirebaseMock 
-    ? admin.firestore() 
+export const adminDb: any = !isFirebaseMock
+    ? admin.firestore()
     : null;
 
 export default admin;

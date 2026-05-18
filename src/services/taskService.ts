@@ -9,6 +9,7 @@ export interface TaskItem {
   assignee: string;
   dueDate?: string;
   column: 'todo' | 'progress' | 'done';
+  completedBy?: string;
 }
 
 // In-memory task store for Developer Sandbox fallback
@@ -54,7 +55,7 @@ export const taskService = {
   },
 
   // Move task to a different column
-  async moveTask(teamId: string, taskId: string, column: 'todo' | 'progress' | 'done'): Promise<TaskItem | null> {
+  async moveTask(teamId: string, taskId: string, column: 'todo' | 'progress' | 'done', completedBy?: string): Promise<TaskItem | null> {
     if (!isFirebaseMock && adminDb) {
       try {
         const docRef = adminDb.collection('teams').doc(teamId).collection('tasks').doc(taskId);
@@ -62,7 +63,20 @@ export const taskService = {
         if (doc.exists) {
           const task = doc.data() as TaskItem;
           task.column = column;
-          await docRef.set({ column }, { merge: true });
+          const match = (task.checklist || '').match(/(\d+)\/(\d+)/);
+          const total = match ? match[2] : '1';
+          const checklist = column === 'done' ? `${total}/${total} completed` : `0/${total} pending`;
+          task.checklist = checklist;
+          const completedByVal = column === 'done' ? (completedBy || 'Anonymous') : admin.firestore.FieldValue.delete();
+          
+          if (column === 'done') {
+            task.completedBy = completedBy || 'Anonymous';
+            await docRef.set({ column, checklist, completedBy: completedByVal }, { merge: true });
+          } else {
+            delete task.completedBy;
+            await docRef.set({ column, checklist, completedBy: completedByVal }, { merge: true });
+          }
+          
           return task;
         }
       } catch (e) {
@@ -73,6 +87,14 @@ export const taskService = {
     const task = current.find((t) => t.id === taskId);
     if (task) {
       task.column = column;
+      const match = (task.checklist || '').match(/(\d+)\/(\d+)/);
+      const total = match ? match[2] : '1';
+      task.checklist = column === 'done' ? `${total}/${total} completed` : `0/${total} pending`;
+      if (column === 'done') {
+        task.completedBy = completedBy || 'Anonymous';
+      } else {
+        delete task.completedBy;
+      }
       return task;
     }
     return null;
